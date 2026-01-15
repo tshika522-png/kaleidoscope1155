@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Kaleidoscope</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+}
+canvas {
+  display: block;
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let w, h;
+function resize() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ===== 設定 ===== */
+const SLICES = 12;
+const AUTO_ROTATE_SPEED = 0.00012; // ← 本当にゆっくり
+const TILE_REPEAT = 4;            // ← 途切れ防止用タイル数
+const BASE_SCALE = 1.0;
+
+/* ===== 状態 ===== */
+let angle = 0;
+let gyroX = 0;
+let gyroY = 0;
+let scale = BASE_SCALE;
+
+/* ===== 画像 ===== */
+const img = new Image();
+img.src = "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee";
+img.onload = () => requestAnimationFrame(draw);
+
+/* ===== ジャイロ ===== */
+window.addEventListener("deviceorientation", e => {
+  gyroX = e.gamma || 0;
+  gyroY = e.beta || 0;
+});
+
+/* ===== 描画 ===== */
+function draw() {
+  ctx.clearRect(0, 0, w, h);
+
+  /* 超ゆっくり自動回転 */
+  angle += AUTO_ROTATE_SPEED;
+
+  /* ジャイロ → かなり控えめな拡大縮小 */
+  const gyroAmount = Math.sqrt(gyroX * gyroX + gyroY * gyroY);
+  const targetScale = BASE_SCALE + gyroAmount * 0.0005;
+
+  /* なめらか補間（追従ではない） */
+  scale += (targetScale - scale) * 0.03;
+
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(angle);
+
+  const radius = Math.min(w, h) * 0.45;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.clip();
+
+  const sliceAngle = Math.PI * 2 / SLICES;
+
+  for (let i = 0; i < SLICES; i++) {
+    ctx.save();
+    ctx.rotate(i * sliceAngle);
+
+    if (i % 2) ctx.scale(-1, 1);
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, radius, -sliceAngle / 2, sliceAngle / 2);
+    ctx.closePath();
+    ctx.clip();
+
+    ctx.scale(scale, scale);
+
+    const iw = img.width;
+    const ih = img.height;
+
+    for (let x = -TILE_REPEAT; x <= TILE_REPEAT; x++) {
+      for (let y = -TILE_REPEAT; y <= TILE_REPEAT; y++) {
+        ctx.drawImage(
+          img,
+          -iw / 2 + x * iw,
+          -ih / 2 + y * ih,
+          iw,
+          ih
+        );
+      }
+    }
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
